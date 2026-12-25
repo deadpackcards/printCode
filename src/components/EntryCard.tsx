@@ -23,14 +23,15 @@ function Actions({ entry, onEdit, onDelete }: Pick<Props, "entry" | "onEdit" | "
 
 export function EntryCard({ entry, compact, onStep, onEdit, onDelete }: Props) {
   const t = entryTotals(entry);
-  const price = formatUSD(pricePerUnit(entry.gramsPerPlate, entry.unitsPerPlate));
+  const unitPrice = pricePerUnit(entry.gramsPerPlate, entry.unitsPerPlate);
+  const price = unitPrice === null ? null : formatUSD(unitPrice);
 
   if (compact) {
     return (
       <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-panel p-2 sm:flex-nowrap">
         <PlateCounter entry={entry} compact onStep={onStep} />
         <p data-testid="compact-line" className="order-1 min-w-0 grow basis-1/2 pl-1 font-medium wrap-anywhere sm:order-none sm:basis-0 sm:p-0">
-          {entry.platesPrinted}x {entry.printType} | {formatNumber(entry.gramsPerPlate)}g | {formatNumber(entry.unitsPerPlate)}u | {price}/unit
+          {entry.platesPrinted}x {entry.printType} | {formatNumber(entry.gramsPerPlate)}g{entry.unitsPerPlate !== null && ` | ${formatNumber(entry.unitsPerPlate)}u | ${price}/unit`}
         </p>
         <span className="order-2 pr-2 text-xl font-bold sm:order-none sm:p-0">{formatUSD(t.earnings)}</span>
         <Actions entry={entry} onEdit={onEdit} onDelete={onDelete} />
@@ -39,7 +40,7 @@ export function EntryCard({ entry, compact, onStep, onEdit, onDelete }: Props) {
   }
 
   const totals: [string, string][] = [
-    ["Total units", formatNumber(t.units)],
+    ["Total units", entry.unitsPerPlate === null ? "Not set" : formatNumber(t.units)],
     ["Total grams", formatNumber(t.grams)],
     ["Earnings", formatUSD(t.earnings)],
   ];
@@ -52,8 +53,14 @@ export function EntryCard({ entry, compact, onStep, onEdit, onDelete }: Props) {
             <h3 className="font-display text-4xl font-extrabold leading-none wrap-anywhere">{entry.printType}</h3>
             <ul className="mt-2 flex flex-wrap gap-x-5 text-muted">
               <li>{formatNumber(entry.gramsPerPlate)}g / plate</li>
-              <li>{formatNumber(entry.unitsPerPlate)} {entry.unitsPerPlate === 1 ? "unit" : "units"} / plate</li>
-              <li className="font-semibold text-ink">{price} / unit</li>
+              {entry.unitsPerPlate === null ? (
+                <li>No unit count</li>
+              ) : (
+                <>
+                  <li>{formatNumber(entry.unitsPerPlate)} {entry.unitsPerPlate === 1 ? "unit" : "units"} / plate</li>
+                  <li className="font-semibold text-ink">{price} / unit</li>
+                </>
+              )}
             </ul>
           </div>
           <Actions entry={entry} onEdit={onEdit} onDelete={onDelete} />

@@ -10,7 +10,7 @@ export function isPrintEntry(v: unknown): v is PrintEntry {
     typeof e.printType === "string" && e.printType.trim() !== "" &&
     Number.isInteger(e.platesPrinted) && (e.platesPrinted as number) >= 0 &&
     Number.isFinite(e.gramsPerPlate) && (e.gramsPerPlate as number) > 0 &&
-    Number.isInteger(e.unitsPerPlate) && (e.unitsPerPlate as number) > 0
+    (e.unitsPerPlate === null || (Number.isInteger(e.unitsPerPlate) && (e.unitsPerPlate as number) > 0))
   );
 }
 
@@ -21,15 +21,15 @@ export function parseDraft(d: EntryDraft): { errors: DraftErrors; values: Omit<P
   const values = {
     printType: d.printType.trim().replace(/\s+/g, " "),
     gramsPerPlate: toNumber(d.gramsPerPlate),
-    unitsPerPlate: toNumber(d.unitsPerPlate),
+    unitsPerPlate: d.unitsPerPlate.trim() === "" ? null : Number(d.unitsPerPlate),
     platesPrinted: toNumber(d.platesPrinted),
   };
   const errors: DraftErrors = {};
   if (!values.printType) errors.printType = "Enter a name, such as Gengar.";
   if (!(Number.isFinite(values.gramsPerPlate) && values.gramsPerPlate > 0))
     errors.gramsPerPlate = "Enter a weight above 0.";
-  if (!(Number.isSafeInteger(values.unitsPerPlate) && values.unitsPerPlate > 0))
-    errors.unitsPerPlate = "Enter a whole number above 0.";
+  if (values.unitsPerPlate !== null && !(Number.isSafeInteger(values.unitsPerPlate) && values.unitsPerPlate > 0))
+    errors.unitsPerPlate = "Enter a whole number above 0, or leave it empty.";
   if (!(Number.isSafeInteger(values.platesPrinted) && values.platesPrinted >= 0))
     errors.platesPrinted = "Enter 0 or a whole number.";
   return { errors, values };

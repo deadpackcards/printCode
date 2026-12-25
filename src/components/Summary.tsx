@@ -23,6 +23,12 @@ export function Summary({ entries }: { entries: PrintEntry[] }) {
         </div>
       </dl>
 
+      {all.uncountedPlates > 0 && (
+        <p className="mt-3 text-muted">
+          Units leave out {formatNumber(all.uncountedPlates)} {all.uncountedPlates === 1 ? "plate" : "plates"} with no unit count. Earnings include every plate.
+        </p>
+      )}
+
       <h3 className="mt-9 text-xl font-bold">Totals by print type</h3>
       {rows.length === 0 ? (
         <p className="mt-2 text-muted">Each print type gets a row here once you add it.</p>
@@ -40,7 +46,7 @@ export function Summary({ entries }: { entries: PrintEntry[] }) {
                 <tr key={r.printType.toLowerCase()} className="border-b border-raised last:border-0">
                   <th scope="row" className="min-w-20 py-3 pl-4 pr-2 text-left font-bold wrap-anywhere">{r.printType}</th>
                   <td className={cell}>{formatNumber(r.plates)}</td>
-                  <td className={cell}>{formatNumber(r.units)}</td>
+                  <td className={cell}>{r.units === 0 && r.uncountedPlates > 0 ? "Not set" : formatNumber(r.units)}</td>
                   <td className={cell}>{formatNumber(r.grams)}</td>
                   <td className={`${cell} pr-4 font-bold text-plate`}>{formatUSD(r.earnings)}</td>
                 </tr>

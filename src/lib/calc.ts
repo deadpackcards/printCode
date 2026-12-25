@@ -5,7 +5,10 @@ export const PAY_RATE = 0.096;
 
 export interface Totals {
   plates: number;
+  /** Leaves out prints with no unit count. */
   units: number;
+  /** Printed plates that `units` leaves out. */
+  uncountedPlates: number;
   grams: number;
   earnings: number;
 }
@@ -14,8 +17,9 @@ export interface TypeTotals extends Totals {
   printType: string;
 }
 
-/** Price per unit, always rounded up to the next penny. */
-export function pricePerUnit(gramsPerPlate: number, unitsPerPlate: number): number {
+/** Price per unit, always rounded up to the next penny. Null when the unit count isn't known. */
+export function pricePerUnit(gramsPerPlate: number, unitsPerPlate: number | null): number | null {
+  if (unitsPerPlate === null) return null;
   const cents = ((gramsPerPlate * PAY_RATE) / unitsPerPlate) * 100;
   // Strip floating-point noise first: an exact $0.07 can compute as
   // 7.000000000000001 cents, which would wrongly round up to $0.08.
@@ -27,7 +31,8 @@ export function entryTotals(e: PrintEntry): Totals {
   const grams = e.platesPrinted * e.gramsPerPlate;
   return {
     plates: e.platesPrinted,
-    units: e.platesPrinted * e.unitsPerPlate,
+    units: e.platesPrinted * (e.unitsPerPlate ?? 0),
+    uncountedPlates: e.unitsPerPlate === null ? e.platesPrinted : 0,
     grams,
     earnings: grams * PAY_RATE,
   };
@@ -37,12 +42,13 @@ function add(a: Totals, b: Totals): Totals {
   return {
     plates: a.plates + b.plates,
     units: a.units + b.units,
+    uncountedPlates: a.uncountedPlates + b.uncountedPlates,
     grams: a.grams + b.grams,
     earnings: a.earnings + b.earnings,
   };
 }
 
-const ZERO: Totals = { plates: 0, units: 0, grams: 0, earnings: 0 };
+const ZERO: Totals = { plates: 0, units: 0, uncountedPlates: 0, grams: 0, earnings: 0 };
 
 export function overallTotals(entries: PrintEntry[]): Totals {
   return entries.map(entryTotals).reduce(add, ZERO);

@@ -12,7 +12,7 @@ interface Props {
 const FIELDS: { key: keyof EntryDraft; label: string; hint: string; mode: "text" | "decimal" | "numeric" }[] = [
   { key: "printType", label: "Print type", hint: "Gengar", mode: "text" },
   { key: "gramsPerPlate", label: "Grams per plate", hint: "339", mode: "decimal" },
-  { key: "unitsPerPlate", label: "Units per plate", hint: "33", mode: "numeric" },
+  { key: "unitsPerPlate", label: "Units per plate", hint: "33 (optional)", mode: "numeric" },
   { key: "platesPrinted", label: "Plates printed", hint: "0", mode: "numeric" },
 ];
 
@@ -39,6 +39,9 @@ export function EntryForm({ initial, onSave, onClose }: Props) {
   function submit(ev: React.FormEvent) {
     ev.preventDefault();
     const { errors: found, values } = parseDraft(draft);
+    // A number box reports half-typed text as empty, so don't mistake that for "no unit count".
+    const units = document.getElementById("field-unitsPerPlate") as HTMLInputElement;
+    if (units.validity.badInput) found.unitsPerPlate = "Enter a whole number above 0, or leave it empty.";
     const firstBad = FIELDS.find((f) => found[f.key]);
     if (firstBad) {
       setErrors(found);

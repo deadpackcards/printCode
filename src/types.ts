@@ -3,7 +3,8 @@ export interface PrintEntry {
   printType: string;
   platesPrinted: number;
   gramsPerPlate: number;
-  unitsPerPlate: number;
+  /** null when the number of units per plate isn't known. */
+  unitsPerPlate: number | null;
 }
 
 /** The form's raw text values, before validation. */

@@ -67,7 +67,7 @@ export function App({ initialForm }: { initialForm: OpenForm | null }) {
       draft: {
         printType: e.printType,
         gramsPerPlate: String(e.gramsPerPlate),
-        unitsPerPlate: String(e.unitsPerPlate),
+        unitsPerPlate: e.unitsPerPlate === null ? "" : String(e.unitsPerPlate),
         platesPrinted: String(e.platesPrinted),
       },
     });
