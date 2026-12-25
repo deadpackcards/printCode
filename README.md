@@ -11,5 +11,5 @@ The pay rate is `PAY_RATE` in `src/lib/calc.ts`.
 ## Sync
 
 The app reads and writes `database.json` in a separate private repository (`printData`) through GitHub's API,
-using a fine-grained token with Contents: Read and write on that repository only. The token is typed into the app and is never stored in this repository.
+using a fine-grained token with Contents: Read and write on that repository only. The token is typed into the app and is never stored in this repository. The browser keeps it encrypted in IndexedDB (`src/lib/tokenVault.ts`), not in localStorage.
 Every change is pushed as a commit about 1.5 seconds after the last tap. Counts made on two devices at once are added together.

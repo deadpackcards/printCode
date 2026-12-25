@@ -1,9 +1,10 @@
 import type { PrintEntry } from "../types";
-import { readDatabase, SyncError, writeDatabase, type Connection } from "./github";
+import { readDatabase, SyncError, writeDatabase, type Connection, type Repo } from "./github";
 import { mergeEntries, sameEntries } from "./merge";
 import { loadEntries, newId, saveEntries } from "./storage";
+import { saveToken } from "./tokenVault";
 
-const CONNECTION_KEY = "print-tracker:github";
+const REPO_KEY = "print-tracker:github";
 const STATE_KEY = "print-tracker:sync";
 
 interface SyncState {
@@ -19,12 +20,25 @@ function read<T>(key: string): T | null {
 }
 const write = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
 
-export const loadConnection = () => read<Connection>(CONNECTION_KEY);
+export function loadRepo(): Repo | null {
+  const r = read<Repo>(REPO_KEY);
+  return r?.owner && r.repo ? { owner: r.owner, repo: r.repo } : null;
+}
 
-export function saveConnection(c: Connection | null) {
-  if (c) write(CONNECTION_KEY, c);
-  else localStorage.removeItem(CONNECTION_KEY);
-  localStorage.removeItem(STATE_KEY);
+/** Sync history is kept unless the repository changes, so unsent changes survive a token update or removal. */
+export function saveRepo({ owner, repo }: Repo) {
+  const name = `${owner}/${repo}`.toLowerCase();
+  const old = loadRepo();
+  if (old && `${old.owner}/${old.repo}`.toLowerCase() !== name) localStorage.removeItem(STATE_KEY);
+  write(REPO_KEY, { owner, repo });
+}
+
+/** An earlier version kept the token in localStorage. Move it into the encrypted vault. */
+export async function migrateOldToken() {
+  const old = read<Partial<Connection>>(REPO_KEY);
+  if (!old?.token || !old.owner || !old.repo) return;
+  await saveToken(old.token);
+  write(REPO_KEY, { owner: old.owner, repo: old.repo });
 }
 
 const loadState = (): SyncState => read<SyncState>(STATE_KEY) ?? { deviceId: newId(), base: [], unconfirmed: [] };

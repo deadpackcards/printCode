@@ -6,9 +6,12 @@ export const DB_FILE = "database.json";
 export const DEFAULT_REPO = "deadpackcards/printData";
 export const ONLINE_APP = "https://deadpackcards.github.io/printCode/";
 
-export interface Connection {
+export interface Repo {
   owner: string;
   repo: string;
+}
+
+export interface Connection extends Repo {
   token: string;
 }
 
@@ -43,7 +46,7 @@ async function call(c: Connection, path: string, init: RequestInit = {}): Promis
   } catch {
     throw new SyncError("offline", "Can't reach GitHub. Your changes are saved on this device and will be sent when you're back online.");
   }
-  if (res.status === 401) throw new SyncError("auth", "GitHub rejected the token. It may have expired. Disconnect, then connect with a new one.");
+  if (res.status === 401) throw new SyncError("auth", "GitHub rejected the token. It may be mistyped, expired or deleted. Choose Update token and paste a new one.");
   if (res.status === 409 || res.status === 422) throw new SyncError("conflict", "Another device is saving right now. Press Update to try again.");
   if (res.status === 429 || (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0"))
     throw new SyncError("other", "GitHub is limiting requests. Your changes are saved here. Press Update again in a few minutes.");

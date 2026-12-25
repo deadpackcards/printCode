@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { parseEntries } from "../lib/storage";
+import { DEFAULT_REPO, ONLINE_APP } from "../lib/github";
 import type { useSync } from "../lib/useSync";
 import type { PrintEntry } from "../types";
-import { DEFAULT_REPO, ONLINE_APP } from "../lib/github";
-import { canReachGitHub } from "./SyncBar";
+import { Eye, EyeOff } from "./Icons";
+import { MovePrints } from "./MovePrints";
+import { input, quiet } from "./styles";
+import { canReachGitHub, Spinner } from "./SyncBar";
 
 interface Props {
   sync: ReturnType<typeof useSync>;
@@ -12,98 +14,95 @@ interface Props {
   onClose: () => void;
 }
 
-const input = "h-12 w-full rounded-lg border-2 border-muted/50 bg-ground px-3 text-lg";
-const quiet = "h-12 rounded-lg bg-raised px-5 font-semibold hover:bg-raised/70 disabled:opacity-50";
+const NEW_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Print+tracker&contents=write&expires_in=366";
 
-export function SyncDialog({ sync, entries, onImport, onClose }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [repo, setRepo] = useState(DEFAULT_REPO);
+function TokenForm({ sync, onSaved }: { sync: Props["sync"]; onSaved: () => void }) {
+  const [repo, setRepo] = useState(sync.repo ? `${sync.repo.owner}/${sync.repo.repo}` : DEFAULT_REPO);
   const [token, setToken] = useState("");
+  const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [pasted, setPasted] = useState("");
-  const [note, setNote] = useState("");
+  const field = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
+  useEffect(() => field.current?.focus(), []);
 
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
+    const clean = token.trim();
     const match = repo.trim().replace(/^https:\/\/github\.com\//, "").replace(/(\.git)?\/?$/, "").match(/^([\w.-]+)\/([\w.-]+)$/);
+    if (!clean || !/^[\x21-\x7e]+$/.test(clean)) {
+      setError(clean ? "That doesn't look like a token. Copy it from GitHub again." : "Paste your GitHub token first.");
+      field.current?.focus();
+      return;
+    }
     if (!match) return setError("Write the repository as owner/name.");
-    if (!token.trim()) return setError("Paste your GitHub token.");
     setBusy(true);
+    setVisible(false);
     setError("");
     try {
-      await sync.connect({ owner: match[1], repo: match[2], token: token.trim() });
-      onClose();
+      await sync.saveAndConnect({ owner: match[1], repo: match[2] }, clean);
+      setToken("");
+      onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't connect.");
       setBusy(false);
     }
   }
 
-  async function copy() {
-    const text = JSON.stringify(entries);
-    try {
-      await navigator.clipboard.writeText(text);
-      setNote("Copied. Paste it into the other copy of the tracker.");
-    } catch {
-      setPasted(text);
-      setNote("Copying is blocked here. Select the text in the box and copy it.");
-    }
-  }
+  return (
+    <form onSubmit={submit} noValidate className="mt-5">
+      <label htmlFor="sync-token" className="mb-1 block font-semibold">GitHub Personal Access Token</label>
+      <div className="relative">
+        <input ref={field} id="sync-token" type={visible ? "text" : "password"} className={`${input} pr-14`} value={token}
+          placeholder="Paste your token here (github_pat_...)" onChange={(e) => { setToken(e.target.value); setError(""); }}
+          autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? "token-error" : "token-help"} />
+        <button type="button" onClick={() => setVisible(!visible)} aria-label={visible ? "Hide token" : "Show token"} aria-pressed={visible}
+          className="absolute inset-y-0 right-0 grid w-13 place-items-center rounded-lg text-muted hover:text-ink">
+          {visible ? <EyeOff /> : <Eye />}
+        </button>
+      </div>
+      <p id="token-help" className="mt-1 text-[15px] text-muted">
+        Don't have one? <a className="underline underline-offset-4 hover:text-ink" target="_blank" rel="noreferrer" href={NEW_TOKEN_URL}>Create a token</a>, and give it access to only the repository below.
+      </p>
+      {error && <p id="token-error" role="alert" className="mt-2 text-alert">{error}</p>}
+      <label htmlFor="sync-repo" className="mb-1 mt-4 block font-semibold">Repository</label>
+      <input id="sync-repo" className={input} value={repo} onChange={(e) => setRepo(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+      <button type="submit" disabled={busy} className="mt-5 inline-flex h-12 items-center gap-2 rounded-lg bg-plate px-6 font-bold text-plate-ink hover:bg-plate-deep disabled:opacity-60">
+        {busy && <Spinner />}
+        {busy ? "Checking token" : "Save and connect"}
+      </button>
+      <p className="mt-3 text-[15px] text-muted">The token is encrypted in this browser, sent only to GitHub, and can't be shown again after you save it.</p>
+    </form>
+  );
+}
 
-  function bringIn() {
-    const { entries: found, clean } = parseEntries(pasted.trim());
-    if (!clean || found.length === 0) return setNote("That isn't a list of prints. Use Copy my prints in the other copy, then paste here.");
-    const known = new Set(entries.map((e) => e.id));
-    const fresh = found.filter((e) => !known.has(e.id));
-    onImport(fresh);
-    setPasted("");
-    setNote(fresh.length ? `Added ${fresh.length} ${fresh.length === 1 ? "print" : "prints"}.` : "Those prints are already here.");
-  }
+export function SyncDialog({ sync, entries, onImport, onClose }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [replacing, setReplacing] = useState(false);
+
+  useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
 
   return (
     <dialog ref={dialog} aria-labelledby="sync-title" onClose={onClose}
       className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl bg-panel p-6 text-ink backdrop:bg-black/70">
-      <h2 id="sync-title" className="font-display text-4xl font-extrabold leading-none">Sync with GitHub</h2>
+      <h2 id="sync-title" className="font-display text-4xl font-extrabold leading-none">{canReachGitHub ? "Sync with GitHub" : "Move my prints"}</h2>
       {!canReachGitHub ? (
+        <p className="mt-3">
+          Copy your prints here, then paste them into your <a href={ONLINE_APP} target="_blank" rel="noreferrer" className="underline underline-offset-4">online tracker</a>.
+        </p>
+      ) : sync.ready && !replacing ? (
         <div className="mt-4">
-          <p>This copy can't contact GitHub. Copy your prints below, then open the online tracker and choose Sync with GitHub there.</p>
-          <a href={ONLINE_APP} target="_blank" rel="noreferrer"
-            className="mt-4 inline-flex min-h-12 items-center rounded-lg bg-plate px-6 font-bold text-plate-ink hover:bg-plate-deep">
-            Open the online tracker
-          </a>
-        </div>
-      ) : sync.connection ? (
-        <div className="mt-4">
-          <p>Connected to <b className="wrap-anywhere">{sync.connection.owner}/{sync.connection.repo}</b>. Every change is pushed there.</p>
-          <button type="button" className={`mt-4 ${quiet}`} onClick={sync.disconnect}>Disconnect this device</button>
-          <p className="mt-2 text-[15px] text-muted">Your prints stay on this device and on GitHub.</p>
+          <p>{sync.connected ? "Connected to" : "GitHub rejected the saved token for"} <b className="wrap-anywhere">{sync.repo?.owner}/{sync.repo?.repo}</b>.</p>
+          <p className="mt-1 text-muted">A token is saved on this device. It can be replaced or removed, but not shown.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button type="button" className={quiet} onClick={() => setReplacing(true)}>Update token</button>
+            <button type="button" className={`${quiet} text-alert`} onClick={() => void sync.disconnect()}>Remove token</button>
+          </div>
         </div>
       ) : (
-        <form onSubmit={submit} noValidate className="mt-5">
-          <label htmlFor="sync-repo" className="mb-1 block font-semibold">Repository</label>
-          <input id="sync-repo" className={input} value={repo} onChange={(e) => setRepo(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} />
-          <label htmlFor="sync-token" className="mb-1 mt-4 block font-semibold">GitHub token</label>
-          <input id="sync-token" type="password" className={input} value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
-          <p className="mt-1 text-[15px] text-muted">Kept in this browser and sent only to GitHub. Use a token limited to this one repository.{" "}
-            <a className="underline underline-offset-4 hover:text-ink" target="_blank" rel="noreferrer"
-              href="https://github.com/settings/personal-access-tokens/new?name=Print+tracker&contents=write&expires_in=366">Create a token</a>
-          </p>
-          {error && <p role="alert" className="mt-3 text-alert">{error}</p>}
-          <button type="submit" disabled={busy} className="mt-4 h-12 rounded-lg bg-plate px-6 font-bold text-plate-ink hover:bg-plate-deep disabled:opacity-60">{busy ? "Connecting" : "Connect"}</button>
-        </form>
+        <TokenForm sync={sync} onSaved={onClose} />
       )}
-      <div className="mt-6 border-t border-raised pt-5">
-        <h3 className="text-xl font-bold">Move prints between copies</h3>
-        <p className="mt-1 text-muted">Copy your prints in one copy of the tracker, then paste them into the other.</p>
-        <button type="button" className={`mt-3 ${quiet}`} disabled={entries.length === 0} onClick={() => void copy()}>Copy my prints</button>
-        <label htmlFor="sync-paste" className="mb-1 mt-4 block font-semibold">Paste prints</label>
-        <textarea id="sync-paste" rows={2} className={`${input} h-auto py-2`} value={pasted} onChange={(e) => setPasted(e.target.value)} />
-        <button type="button" className={`mt-2 ${quiet}`} disabled={!pasted.trim()} onClick={bringIn}>Add these prints</button>
-        {note && <p role="status" className="mt-3">{note}</p>}
-      </div>
+      <MovePrints entries={entries} onImport={onImport} />
       <div className="mt-6 flex justify-end">
         <button type="button" onClick={onClose} className="h-12 rounded-lg px-5 font-semibold text-muted hover:bg-raised hover:text-ink">Close</button>
       </div>
