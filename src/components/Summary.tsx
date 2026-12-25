@@ -4,7 +4,7 @@ import type { PrintEntry } from "../types";
 export function Summary({ entries }: { entries: PrintEntry[] }) {
   const all = overallTotals(entries);
   const rows = totalsByType(entries);
-  const cell = "px-2 py-3 text-right sm:px-4";
+  const cell = "px-1.5 py-3 text-right sm:px-4";
   return (
     <section aria-labelledby="summary-title" className="mt-14">
       <h2 id="summary-title" className="font-display text-5xl font-extrabold leading-none">Production Summary</h2>
@@ -34,21 +34,21 @@ export function Summary({ entries }: { entries: PrintEntry[] }) {
         <p className="mt-2 text-muted">Each print type gets a row here once you add it.</p>
       ) : (
         <div className="mt-3 overflow-x-auto rounded-2xl bg-panel">
-          <table className="w-full text-[15px] sm:text-[17px]">
+          <table className="w-full text-[14px] sm:text-[17px]">
             <thead>
               <tr className="border-b-2 border-raised text-muted">
-                <th scope="col" className="py-3 pl-4 pr-2 text-left font-semibold">Print type</th>
-                {["Plates", "Units", "Grams", "Earnings"].map((h) => <th key={h} scope="col" className={`${cell} font-semibold last:pr-4`}>{h}</th>)}
+                <th scope="col" className="py-3 pl-3 pr-1 text-left font-semibold sm:pl-4 sm:pr-2">Print type</th>
+                {["Plates", "Units", "Grams", "Earnings"].map((h) => <th key={h} scope="col" className={`${cell} font-semibold last:pr-3 sm:last:pr-4`}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.printType.toLowerCase()} className="border-b border-raised last:border-0">
-                  <th scope="row" className="min-w-20 py-3 pl-4 pr-2 text-left font-bold wrap-anywhere">{r.printType}</th>
+                  <th scope="row" className="max-w-60 py-3 pl-3 pr-1 text-left font-bold break-words sm:pl-4 sm:pr-2">{r.printType}</th>
                   <td className={cell}>{formatNumber(r.plates)}</td>
                   <td className={cell}>{r.units === 0 && r.uncountedPlates > 0 ? "Not set" : formatNumber(r.units)}</td>
                   <td className={cell}>{formatNumber(r.grams)}</td>
-                  <td className={`${cell} pr-4 font-bold text-plate`}>{formatUSD(r.earnings)}</td>
+                  <td className={`${cell} pr-3 font-bold text-plate sm:pr-4`}>{formatUSD(r.earnings)}</td>
                 </tr>
               ))}
             </tbody>
